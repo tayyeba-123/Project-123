@@ -12,17 +12,18 @@ class Task extends Model
     protected $fillable = [
         'title',
         'description',
-        'status',
-        'due_date',
-        'created_by',
         'priority',
-        'time_estimate',        // Added
-        'pair_programmer_id'    // Added - this is the key missing field
+        'due_date',
+        'time_estimate',
+        'story_points',
+        'status',
+        'created_by',           // ADD THIS!
+        'pair_programmer_id',
     ];
 
     protected $casts = [
         'due_date' => 'date',
-        'time_estimate' => 'decimal:2'  // Added
+        'time_estimate' => 'decimal:2'
     ];
 
     const STATUS_NEW = 'New';
@@ -51,7 +52,6 @@ class Task extends Model
         return $this->belongsToMany(User::class, 'task_assignees', 'task_id', 'user_id');
     }
 
-    // Added this relationship - this is what was missing!
     public function pairProgrammer()
     {
         return $this->belongsTo(User::class, 'pair_programmer_id');
@@ -81,7 +81,6 @@ class Task extends Model
         });
     }
 
-    // Added scope for pair programming tasks
     public function scopeForPairProgrammer($query, $userId)
     {
         return $query->where('pair_programmer_id', $userId);
@@ -100,7 +99,6 @@ class Task extends Model
         return $this->assignees->pluck('name')->toArray();
     }
 
-    // Added accessor for pair programmer name
     public function getPairProgrammerNameAttribute()
     {
         return $this->pairProgrammer ? $this->pairProgrammer->name : null;

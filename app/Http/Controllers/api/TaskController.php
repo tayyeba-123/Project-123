@@ -95,27 +95,25 @@ class TaskController extends Controller
         }
     }
     
-    public function store(Request $request)
+ 
+public function store(Request $request)
 {
     try {
-        $validator = Validator::make($request->all(), [
+        $validated = $request->validate([
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
+            'priority' => 'nullable|string|in:Low,Medium,High,Critical',
             'due_date' => 'nullable|date',
-            'priority' => 'nullable|in:Low,Medium,High,Critical',
-            'time_estimate' => 'nullable|numeric|min:0.5',
+            'time_estimate' => 'nullable|numeric|min:0',
+            'story_points' => 'nullable|integer|min:0',
+            'status' => 'nullable|string|in:New,Open,In Progress,Completed',
             'assignees' => 'nullable|array',
-            'assignees.*' => 'integer|exists:users,id',
-            'pair_programmer_id' => 'nullable|integer|exists:users,id'
+            'assignees.*' => 'exists:users,id',
+            'pair_programmer_id' => 'nullable|exists:users,id',
         ]);
-        
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $validator->errors()
-            ], 422);
-        }
+
+        // Get authenticated user ID or use a default
+        $userId = auth()->id() ?? 1; // Fallback to user ID 1 if not authenticated
 
         // Create task
         $task = Task::create([
@@ -125,28 +123,31 @@ class TaskController extends Controller
             'priority' => $request->priority ?? 'Medium',
             'due_date' => $request->due_date,
             'time_estimate' => $request->time_estimate,
+            'story_points' => $request->story_points,
             'pair_programmer_id' => $request->pair_programmer_id,
-            'created_by' => auth()->id()
+            'created_by' => $userId
         ]);
 
         // Attach assignees if provided
         if ($request->has('assignees') && is_array($request->assignees)) {
             $task->assignees()->attach($request->assignees);
 
-            // 🔔 Create a notification for each assignee
+            // Create a notification for each assignee
             foreach ($request->assignees as $assigneeId) {
                 Notification::create([
                     'user_id' => $assigneeId,
-                    'title'   => 'New Task Assigned',
+                    'type' => 'task_assigned',
+                    'title' => 'New Task Assigned',
                     'message' => "You have been assigned to task: {$task->title}"
                 ]);
             }
         }
 
-        // 🔔 (Optional) Notify creator that task was created
+        // Notify creator that task was created
         Notification::create([
-            'user_id' => auth()->id(),
-            'title'   => 'Task Created',
+            'user_id' => $userId,
+            'type' => 'task_created',
+            'title' => 'Task Created',
             'message' => "You created a new task: {$task->title}"
         ]);
 
@@ -159,6 +160,7 @@ class TaskController extends Controller
         ], 201);
 
     } catch (\Exception $e) {
+        \Log::error('Task creation failed: ' . $e->getMessage());
         return response()->json([
             'success' => false,
             'message' => 'Failed to create task',
