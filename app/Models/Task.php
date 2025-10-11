@@ -17,7 +17,8 @@ class Task extends Model
         'time_estimate',
         'story_points',
         'status',
-        'created_by',           // ADD THIS!
+        'created_by',
+        'assigned_to',           // Make sure this is here
         'pair_programmer_id',
     ];
 
@@ -25,6 +26,8 @@ class Task extends Model
         'due_date' => 'date',
         'time_estimate' => 'decimal:2'
     ];
+
+    protected $appends = ['assigned_to_name', 'pair_programmer_name'];
 
     const STATUS_NEW = 'New';
     const STATUS_OPEN = 'Open';
@@ -45,6 +48,12 @@ class Task extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    // ADD THIS RELATIONSHIP
+    public function assignedTo()
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
     }
 
     public function assignees()
@@ -76,9 +85,10 @@ class Task extends Model
 
     public function scopeForUser($query, $userId)
     {
-        return $query->whereHas('assignees', function ($q) use ($userId) {
-            $q->where('user_id', $userId);
-        });
+        return $query->where('assigned_to', $userId)
+                    ->orWhereHas('assignees', function ($q) use ($userId) {
+                        $q->where('user_id', $userId);
+                    });
     }
 
     public function scopeForPairProgrammer($query, $userId)
@@ -94,13 +104,18 @@ class Task extends Model
                $this->status !== self::STATUS_COMPLETED;
     }
 
-    public function getAssigneeNamesAttribute()
+    public function getAssignedToNameAttribute()
     {
-        return $this->assignees->pluck('name')->toArray();
+        return $this->assignedTo ? $this->assignedTo->name : null;
     }
 
     public function getPairProgrammerNameAttribute()
     {
         return $this->pairProgrammer ? $this->pairProgrammer->name : null;
+    }
+
+    public function getAssigneeNamesAttribute()
+    {
+        return $this->assignees->pluck('name')->toArray();
     }
 }

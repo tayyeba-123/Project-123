@@ -14,15 +14,18 @@ return new class extends Migration {
             $table->enum('status', ['New', 'Open', 'In Progress', 'Completed'])->default('New');
             $table->enum('priority', ['Low', 'Medium', 'High', 'Critical'])->default('Medium');
             $table->date('due_date')->nullable();
-            $table->decimal('time_estimate', 5, 2)->nullable(); // Added time estimate
+            $table->decimal('time_estimate', 5, 2)->nullable();
+            $table->integer('story_points')->nullable();
             $table->foreignId('created_by')->constrained('users')->onDelete('cascade');
-            $table->foreignId('pair_programmer_id')->nullable()->constrained('users')->onDelete('set null'); // Added pair programmer
+            $table->foreignId('assigned_to')->nullable()->constrained('users')->onDelete('set null');
+            $table->foreignId('pair_programmer_id')->nullable()->constrained('users')->onDelete('set null');
             $table->timestamps();
             
             $table->index(['status']);
             $table->index(['due_date']);
             $table->index(['created_by']);
-            $table->index(['pair_programmer_id']); // Added index
+            $table->index(['assigned_to']);
+            $table->index(['pair_programmer_id']);
         });
     }
 
